@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculadora Penal - Dallas RP</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap');
+
+    body {
+      font-family: 'Roboto', Arial, sans-serif;
+      background: linear-gradient(135deg, #0f0f0f, #1a1a1a);
+      color: #fff;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 {
+      text-align: center;
+      color: #ff0000;
+      text-shadow: 0 0 10px rgba(255, 0, 0, 0.5);
+    }
+    .subtitle { text-align: center; color: #ccc; margin-bottom: 25px; }
+
+    .container {
+      max-width: 950px;
+      margin: auto;
+      background: #1a1a1a;
+      padding: 25px;
+      border-radius: 12px;
+      box-shadow: 0 0 20px rgba(255, 0, 0, 0.2);
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 12px;
+      margin: 8px 0;
+      background: #222;
+      color: white;
+      border: 1px solid #444;
+      border-radius: 6px;
+      font-size: 16px;
+    }
+    input:focus, textarea:focus { border-color: #ff0000; outline: none; }
+
+    .crime-list {
+      max-height: 420px;
+      overflow-y: auto;
+      background: #111;
+      padding: 8px;
+      border-radius: 8px;
+    }
+    .crime-item {
+      background: #1f1f1f;
+      margin: 5px 0;
+      border-radius: 8px;
+      transition: all 0.25s;
+      border: 1px solid transparent;
+      padding: 0;
+    }
+    .crime-item:hover {
+      background: #2a2a2a;
+      transform: translateX(6px);
+    }
+    .crime-item.selected {
+      background: #3f0a0a !important;
+      border: 1px solid #ff0000;
+      box-shadow: 0 0 8px rgba(255, 0, 0, 0.3);
+    }
+
+    /* Checkbox escura */
+    input[type="checkbox"] {
+      accent-color: #ff0000;
+      width: 20px;
+      height: 20px;
+      background: #333;
+      border: 2px solid #555;
+      cursor: pointer;
+      appearance: none;
+      border-radius: 4px;
+      position: relative;
+      flex-shrink: 0;
+    }
+    input[type="checkbox"]:checked {
+      background: #ff0000;
+      border-color: #ff0000;
+    }
+    input[type="checkbox"]:checked::after {
+      content: '✓';
+      position: absolute;
+      color: #000;
+      font-size: 16px;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    button {
+      background: #ff0000;
+      color: white;
+      padding: 14px;
+      font-size: 18px;
+      font-weight: bold;
+      width: 100%;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 15px;
+      transition: 0.3s;
+    }
+    button:hover { background: #cc0000; }
+    .btn-limpar { background: #555; }
+    .btn-limpar:hover { background: #777; }
+    
+    .btn-copiar { background: #0084ff; margin-top: 20px; }
+    .btn-copiar:hover { background: #0066cc; }
+
+    .result {
+      background: #111;
+      padding: 25px;
+      border-radius: 10px;
+      margin-top: 25px;
+      border: 1px solid #ff0000;
+    }
+    .result h2 { color: #ff0000; margin-top: 0; }
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    label {
+      display: block;
+      margin: 10px 0 5px;
+      font-weight: 500;
+      color: #ddd;
+    }
+    textarea { resize: vertical; min-height: 110px; }
+    .final { font-size: 20px; font-weight: bold; color: #ffdddd; }
+    .crimes-cometidos {
+      background: #222;
+      padding: 15px;
+      border-radius: 6px;
+      margin: 15px 0;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🛡️ Calculadora Penal</h1>
+    <p class="subtitle">Departamento do Judiciário - Dallas RP</p>
+
+    <label>Nome do Acusado:</label>
+    <input type="text" id="nome" placeholder="Ex: João Silva">
+
+    <label>Passaporte / ID:</label>
+    <input type="text" id="passaporte" placeholder="Ex: 12345">
+
+    <h2>Crimes Cometidos</h2>
+    <div class="crime-list" id="crimes"></div>
+
+    <h2>Reduções</h2>
+    <div style="background:#1f1f1f; padding:15px; border-radius:8px;">
+      <label style="display:flex; align-items:center; gap:10px; cursor:pointer;">
+        <input type="checkbox" id="advogado">
+        Tem Advogado (50% de redução)
+      </label><br>
+      <label style="display:flex; align-items:center; gap:10px; cursor:pointer;">
+        <input type="checkbox" id="primario">
+        Réu Primário (+17% extra)
+      </label>
+    </div>
+
+    <button onclick="calcular()">Calcular Pena</button>
+    <button class="btn-limpar" onclick="limparTudo()">Limpar Tudo</button>
+
+    <div class="result" id="resultado" style="display:none;"></div>
+  </div>
+
+  <script>
+    const crimes = [
+      {art: "05", nome: "Tentativa de Homicídio", multa: 9625, det: 25, fianca: false},
+      {art: "05.1", nome: "Tentativa de Homicídio contra Policial", multa: 14437.5, det: 37, fianca: false},
+      {art: "06", nome: "Homicídio Culposo", multa: 1250, det: 25, fianca: false},
+      {art: "06.1", nome: "Homicídio Culposo contra Policial", multa: 1500, det: 37, fianca: false},
+      {art: "07", nome: "Homicídio Doloso", multa: 24062.5, det: 50, fianca: false},
+      {art: "08", nome: "Homicídio Doloso contra Policial", multa: 48125, det: 75, fianca: false},
+      {art: "09", nome: "Omissão de Socorro", multa: 9625, det: 10, fianca: true},
+      {art: "10", nome: "Lesão Corporal", multa: 9625, det: 25, fianca: true},
+      {art: "11", nome: "Sequestro", multa: 48125, det: 50, fianca: false},
+      {art: "12", nome: "Assédio Moral", multa: 9625, det: 25, fianca: true},
+      {art: "13", nome: "Calúnia, Injúria ou Difamação", multa: 4812.5, det: 25, fianca: true},
+      {art: "14", nome: "Invasão de Propriedade", multa: 9625, det: 25, fianca: true},
+      {art: "15", nome: "Perturbação do Sossego", multa: 9625, det: 25, fianca: true},
+      {art: "16", nome: "Ameaça", multa: 9625, det: 25, fianca: true},
+      {art: "17", nome: "Extorsão", multa: 9625, det: 25, fianca: true},
+      {art: "18", nome: "Agressão a Funcionário Público", multa: 9625, det: 25, fianca: true},
+      {art: "19", nome: "Falsidade Ideológica", multa: 9625, det: 25, fianca: true},
+      {art: "20", nome: "Prevaricação", multa: 9625, det: 25, fianca: true},
+      {art: "21", nome: "Abuso de Autoridade", multa: 9625, det: 25, fianca: true},
+      {art: "22", nome: "Falsa Comunicação de Crime", multa: 9625, det: 15, fianca: true},
+      {art: "23", nome: "Tentativa de Suborno", multa: 9625, det: 50, fianca: true},
+      {art: "24", nome: "Uso Indevido do Sistema de Emergência", multa: 9625, det: 25, fianca: true},
+      {art: "25", nome: "Desacato", multa: 48125, det: 50, fianca: false},
+      {art: "26", nome: "Desobediência", multa: 4812.5, det: 25, fianca: true},
+      {art: "27", nome: "Obstrução de Justiça", multa: 9625, det: 40, fianca: true},
+      {art: "28", nome: "Ocultação de Provas", multa: 9625, det: 40, fianca: true},
+      {art: "29", nome: "Resistência à Prisão", multa: 9625, det: 40, fianca: true},
+      {art: "30", nome: "Dano ao Patrimônio Público", multa: 4812.5, det: 25, fianca: true},
+      {art: "31", nome: "Atentado ao Pudor", multa: 9625, det: 35, fianca: true},
+      {art: "32", nome: "Associação Criminosa", multa: 14437.5, det: 40, fianca: true},
+      {art: "33", nome: "Apologia ao Crime", multa: 9625, det: 25, fianca: true},
+      {art: "34", nome: "Roubo de Veículo", multa: 19250, det: 55, fianca: true},
+      {art: "35", nome: "Uso de Máscara", multa: 4812.5, det: 5, fianca: true},
+      {art: "36", nome: "Tentativa de Fuga", multa: 19250, det: 45, fianca: true},
+      {art: "37", nome: "Posse de Arma", multa: 24062.5, det: 52, fianca: true},
+      {art: "38", nome: "Posse de Munição", multa: 24062.5, det: 40, fianca: true},
+      {art: "39", nome: "Tráfico de Drogas (+6)", multa: 19250, det: 55, fianca: true},
+      {art: "40", nome: "Posse de Drogas (≤6)", multa: 14437.5, det: 20, fianca: true},
+      {art: "41", nome: "Formação de Quadrilha", multa: 19250, det: 47, fianca: true},
+      {art: "42", nome: "Uso de Equipamento Balístico", multa: 25000, det: 25, fianca: true},
+      {art: "43", nome: "Placa Clonada", multa: 5500, det: 22, fianca: true},
+      {art: "44", nome: "Assalto a Caixa Eletrônico", multa: 19250, det: 50, fianca: true},
+      {art: "45", nome: "Assalto a Caixa Registradora", multa: 19250, det: 55, fianca: true},
+      {art: "46", nome: "Assalto a Carro-Forte", multa: 25000, det: 55, fianca: true},
+      {art: "47", nome: "Porte de Itens Ilegais/Policiais", multa: 19250, det: 42, fianca: true},
+      {art: "48", nome: "Posse de Dinheiro Sujo", multa: 14300, det: 35, fianca: true}
+    ];
+
+    const container = document.getElementById('crimes');
+    crimes.forEach(c => {
+      const div = document.createElement('div');
+      div.className = 'crime-item';
+      
+      div.innerHTML = `
+        <label style="display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 14px 16px; cursor: pointer; box-sizing: border-box;">
+          <div style="display: flex; align-items: center; gap: 12px; flex: 1;">
+            <input type="checkbox" class="crime-check" 
+                   data-multa="${c.multa}" 
+                   data-det="${c.det}" 
+                   data-fianca="${c.fianca}"
+                   data-art="${c.art}" 
+                   data-nome="${c.nome}"
+                   style="margin: 0;">
+            <span><strong>${c.art}</strong> - ${c.nome}</span>
+          </div>
+          <span style="color:#aaa; font-size:14px; white-space:nowrap; margin-left: 10px;">
+            M: R$ ${c.multa.toLocaleString('pt-BR')} | D: ${c.det}min
+          </span>
+        </label>
+      `;
+      container.appendChild(div);
+
+      const checkbox = div.querySelector('.crime-check');
+      checkbox.addEventListener('change', () => {
+        div.classList.toggle('selected', checkbox.checked);
+      });
+    });
+
+    // Variáveis globais para guardar dados do último cálculo para a cópia
+    let dadosCopia = { nome: '', passaporte: '', crimes: '', obs: '' };
+
+    function calcular() {
+      const checks = document.querySelectorAll('.crime-check:checked');
+      let totalMulta = 0;
+      let totalDet = 0;
+      let crimesSelecionadosHtml = [];
+      let crimesSelecionadosTexto = [];
+
+      checks.forEach(check => {
+        totalMulta += parseFloat(check.dataset.multa);
+        totalDet += parseInt(check.dataset.det);
+        // Formato para a interface do site
+        crimesSelecionadosHtml.push(`• ${check.dataset.art} - ${check.dataset.nome}`);
+        // Formato exigido para a cópia (Ex: Art 9 - Omissão de Socorro)
+        crimesSelecionadosTexto.push(`Art ${check.dataset.art} - ${check.dataset.nome}`);
+      });
+
+      let reducao = 0;
+      if (document.getElementById('advogado').checked) reducao += 50;
+      if (document.getElementById('primario').checked && document.getElementById('advogado').checked) reducao += 17;
+
+      const temNaoFiancavel = Array.from(checks).some(c => c.dataset.fianca === "false");
+      const emojiFiança = temNaoFiancavel ? "🛑 " : "";
+
+      const resultado = document.getElementById('resultado');
+      resultado.style.display = 'block';
+
+      resultado.innerHTML = `
+        <h2>- Resultado -</h2>
+        <p><strong>Acusado:</strong> ${document.getElementById('nome').value || "N/A"}</p>
+        <p><strong>Passaporte:</strong> ${document.getElementById('passaporte').value || "Não informado"}</p>
+
+        <div class="crimes-cometidos">
+          <strong>Crimes Cometidos:</strong><br>
+          ${crimesSelecionadosHtml.length ? crimesSelecionadosHtml.join('<br>') : 'Nenhum crime selecionado'}
+        </div>
+
+        <div class="result-grid">
+          <div>
+            <label>Tempo Total (sem redução):</label>
+            <input type="text" value="${totalDet} minutos" readonly>
+          </div>
+          <div>
+            <label>Multa Total (sem redução):</label>
+            <input type="text" value="R$ ${totalMulta.toLocaleString('pt-BR')}" readonly>
+          </div>
+
+          <div>
+            <label>Redução Aplicada (%):</label>
+            <input type="number" id="reducaoInput" value="${reducao}" min="0" max="100">
+          </div>
+          <div>
+            <label>Motivo da Redução / Observação:</label>
+            <textarea id="motivo" placeholder="Escreva o motivo da redução ou observações..."></textarea>
+          </div>
+
+          <div>
+            <label class="final">Tempo Final:</label>
+            <input type="text" id="tempoFinal" value="${(totalDet * (1 - reducao/100)).toFixed(0)} minutos" readonly style="font-size:22px;">
+          </div>
+          <div>
+            <label class="final">${emojiFiança}Multa Final:</label>
+            <input type="text" id="multaFinal" value="R$ ${(totalMulta * (1 - reducao/100)).toLocaleString('pt-BR')}" readonly style="font-size:22px;">
+          </div>
+        </div>
+
+        <hr style="border-color:#333;">
+        <p><strong>Fiança:</strong> 
+          <span style="color: ${temNaoFiancavel ? '#ff4444' : '#44ff44'}; font-weight: bold;">
+            ${temNaoFiancavel ? "Não (Fiança Negada)" : "Sim (Fiança Permitida)"}
+          </span>
+        </p>
+
+        <button class="btn-copiar" id="btnCopiar" onclick="copiarResultado()">📋 Copiar Resultado</button>
+      `;
+
+      // Atualiza os dados de cópia iniciais
+      atualizarDadosCopia(crimesSelecionadosTexto, totalDet, totalMulta, reducao);
+
+      // Ouvinte para atualizar os cálculos em tempo real caso a redução mude manualmente
+      document.getElementById('reducaoInput').addEventListener('input', function() {
+        const novaReducao = parseFloat(this.value) || 0;
+        const tempoF = (totalDet * (1 - novaReducao/100)).toFixed(0);
+        const multaF = (totalMulta * (1 - novaReducao/100)).toLocaleString('pt-BR');
+        
+        document.getElementById('tempoFinal').value = tempoF + " minutos";
+        document.getElementById('multaFinal').value = "R$ " + multaF;
+        
+        atualizarDadosCopia(crimesSelecionadosTexto, totalDet, totalMulta, novaReducao);
+      });
+
+      // Ouvinte para atualizar o motivo na cópia em tempo real
+      document.getElementById('motivo').addEventListener('input', function() {
+        atualizarDadosCopia(crimesSelecionadosTexto, totalDet, totalMulta, parseFloat(document.getElementById('reducaoInput').value) || 0);
+      });
+    }
+
+    function atualizarDadosCopia(listaCrimes, tDet, mMulta, red) {
+      const nomeInput = document.getElementById('nome').value || "N/A";
+      const passaporteInput = document.getElementById('passaporte').value || "Não informado";
+      const motivoText = document.getElementById('motivo') ? document.getElementById('motivo').value : "";
+      
+      const tempoFinalCalc = (tDet * (1 - red/100)).toFixed(0);
+      const multaFinalCalc = (mMulta * (1 - red/100)).toLocaleString('pt-BR');
+      const fiancaStatus = document.getElementById('resultado').innerHTML.includes("Sim (Fiança Permitida)") ? "Sim (Fiança Permitida)" : "Não (Fiança Negada)";
+
+      dadosCopia.nome = nomeInput;
+      dadosCopia.passaporte = passaporteInput;
+      dadosCopia.crimes = listaCrimes.length ? listaCrimes.join(', ') : 'Nenhum';
+      
+      // Constrói o bloco de observações com os dados finais da pena
+      let obsBloco = `Tempo Final: ${tempoFinalCalc} minutos | Multa Final: R$ ${multaFinalCalc} | Fiança: ${fiancaStatus}`;
+      if (motivoText.trim() !== "") {
+        obsBloco += ` | OBS: ${motivoText}`;
+      }
+      dadosCopia.obs = obsBloco;
+    }
+
+    function copiarResultado() {
+      // Formatação final do texto para cópia externa
+      const textoFormatado = `Nome do acusado: ${dadosCopia.nome}\n` +
+                             `Passaporte do acusado: ${dadosCopia.passaporte}\n` +
+                             `Crime: ${dadosCopia.crimes}\n` +
+                             `Observações: ${dadosCopia.obs}`;
+
+      navigator.clipboard.writeText(textoFormatado).then(() => {
+        const btn = document.getElementById('btnCopiar');
+        const textoOriginal = btn.innerHTML;
+        btn.innerHTML = "✅ Copiado!";
+        btn.style.background = "#28a745";
+        setTimeout(() => {
+          btn.innerHTML = textoOriginal;
+          btn.style.background = "#0084ff";
+        }, 2000);
+      }).catch(err => {
+        alert("Erro ao copiar texto: ", err);
+      });
+    }
+
+    function limparTudo() {
+      document.getElementById('nome').value = '';
+      document.getElementById('passaporte').value = '';
+      document.querySelectorAll('.crime-check').forEach(cb => {
+        cb.checked = false;
+        cb.closest('.crime-item').classList.remove('selected');
+      });
+      document.getElementById('advogado').checked = false;
+      document.getElementById('primario').checked = false;
+      document.getElementById('resultado').style.display = 'none';
+    }
+  </script>
+</body>
+</html>
